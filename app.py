@@ -13,125 +13,125 @@ MEMORY_FILE = APP_DIR / "memory.json"
 
 STARTING_QUESTIONS = [
     "What did you have for breakfast today?",
-    "How has your day been so far?",
-    "What are you planning to do this weekend?",
-    "What is something interesting that happened recently?",
+    "How's your day going so far?",
+    "What are you up to today?",
+    "Did anything interesting happen today?",
+    "What do you usually do after work?",
     "What do you usually do after dinner?",
-    "Have you watched any good movies or shows recently?",
-    "What kind of food do you usually cook at home?",
-    "Did you go anywhere interesting last weekend?",
-    "What is something you want to improve this year?",
+    "What are you doing this weekend?",
+    "Did you do anything fun last weekend?",
     "What do you usually do when you have some free time?",
+    "What have you been up to lately?",
 
-    "What is your favorite meal of the day?",
-    "Do you prefer cooking at home or eating out?",
-    "What is a restaurant you really like?",
+    "What do you usually cook at home?",
+    "What did you have for lunch today?",
+    "Do you usually eat breakfast at home?",
+    "Do you prefer cooking or eating out?",
+    "What's your favorite thing to cook?",
+    "What's your go-to meal when you don't feel like cooking?",
+    "What kind of food do you usually order?",
+    "Is there any food you never get tired of?",
+    "What's a restaurant you really like?",
     "What food do you miss from China?",
-    "Is there any Canadian food you enjoy?",
-    "What dish are you best at cooking?",
-    "What do you usually drink in the morning?",
-    "Do you like spicy food? Why or why not?",
-    "What is one food you never get tired of?",
-    "What is something you ate recently that was really good?",
 
     "What do you usually do on Saturday mornings?",
-    "How do you normally spend Sunday?",
-    "Do you prefer staying home or going out on weekends?",
-    "What is your ideal weekend like?",
-    "Where do you like to go for a short drive?",
-    "What is a place near Vancouver that you enjoy visiting?",
-    "Do you like going to the beach?",
-    "What do you usually do when the weather is nice?",
+    "What does a typical Sunday look like for you?",
+    "Do you usually stay home on weekends?",
+    "Do you like going out when the weather is nice?",
     "What do you usually do on rainy days?",
-    "What is one place you would like to visit again?",
+    "Where do you like to go for a short drive?",
+    "Is there a nice place you like to visit nearby?",
+    "Do you enjoy going for walks?",
+    "Do you prefer staying home or going out?",
+    "What's your idea of a relaxing weekend?",
 
-    "What was your last trip like?",
-    "Do you prefer road trips or flying?",
-    "What is the most beautiful place you have visited?",
-    "What kind of places do you like to visit when traveling?",
-    "Do you like planning trips in advance?",
-    "What is one city you would like to visit someday?",
-    "Would you rather visit the mountains or the ocean?",
+    "Where did you go on your last trip?",
+    "How was your last trip?",
+    "Do you prefer driving or flying?",
+    "Do you usually plan your trips ahead of time?",
+    "What's the best trip you've ever taken?",
+    "What's a place you'd love to visit?",
+    "Do you prefer the mountains or the ocean?",
     "What do you usually pack for a short trip?",
-    "What is the longest road trip you have ever taken?",
-    "What is something that can make a trip stressful?",
+    "What's the longest road trip you've taken?",
+    "What usually makes traveling stressful for you?",
 
     "What do you usually buy at the supermarket?",
-    "Do you make a shopping list before going to the store?",
-    "What is something that has become more expensive recently?",
+    "How often do you go grocery shopping?",
+    "Do you usually make a shopping list?",
     "Do you prefer shopping online or in stores?",
-    "What was the last thing you bought online?",
-    "What kind of products do you compare carefully before buying?",
-    "Do you enjoy shopping for clothes?",
-    "What is one thing you think is overpriced?",
-    "What do you usually look for when buying a new product?",
+    "What's the last thing you bought online?",
+    "Do you usually compare prices before buying something?",
+    "What's something you've bought recently that you really like?",
+    "What's something you think is too expensive these days?",
+    "Have you ever bought something you didn't really need?",
     "Have you ever bought something and regretted it?",
 
     "What kind of car do you drive?",
-    "What do you like most about your car?",
-    "What is something you do not like about your car?",
+    "How often do you drive?",
     "Do you enjoy driving?",
-    "What is traffic usually like where you live?",
-    "Do you prefer SUVs or sedans?",
-    "What feature is most important to you when buying a car?",
-    "Have you ever taken a long road trip in Canada?",
-    "What makes a car comfortable for you?",
-    "Would you consider buying an electric car?",
+    "What's your least favorite thing about driving?",
+    "How's the traffic where you live?",
+    "Do you prefer driving in the city or on the highway?",
+    "What do you usually listen to when you're driving?",
+    "What's the most useful feature in your car?",
+    "Have you ever taken a long road trip?",
+    "Would you consider getting an electric car?",
 
-    "What kind of work do you enjoy doing?",
-    "What part of your job is the most challenging?",
-    "What part of your job do you enjoy the most?",
+    "What do you usually do at work?",
+    "What's the busiest part of your workday?",
+    "What's the hardest part of your job?",
+    "What's your favorite part of your job?",
+    "Do you prefer working from home or going into the office?",
+    "Do you prefer working alone or with other people?",
+    "What makes someone a good coworker?",
+    "What do you usually do when you get stuck on a problem?",
+    "What's one thing you'd like to get better at for work?",
     "How has technology changed the way you work?",
-    "Do you think AI makes your work easier?",
-    "What skill would you like to improve for your career?",
-    "Do you prefer working alone or with a team?",
-    "What makes a good coworker?",
-    "What makes a good manager?",
-    "What do you usually do when you have a difficult problem at work?",
 
     "How often do you use AI tools?",
     "What do you usually use ChatGPT for?",
-    "Do you think AI will change many jobs?",
-    "What technology do you use every day?",
+    "Has AI changed the way you work?",
     "What app do you use the most?",
-    "Is there any technology you find frustrating?",
-    "Would you like to build your own app someday?",
-    "What kind of app would be useful in your daily life?",
+    "What do you usually use your phone for?",
+    "Is there an app you couldn't live without?",
+    "What's a piece of technology you use every day?",
+    "Is there any technology that drives you crazy?",
     "Do you think people spend too much time on their phones?",
-    "What is one piece of technology you could not live without?",
+    "If you could create an app, what would it do?",
 
     "What do you usually do to relax?",
+    "What do you like to do in your free time?",
     "Do you have any hobbies?",
-    "What kind of videos do you watch online?",
+    "What kind of videos do you usually watch?",
     "What kind of music do you listen to?",
-    "Do you prefer movies or TV shows?",
-    "What was the last movie you watched?",
-    "Do you like reading books?",
-    "What is something you would like to learn for fun?",
-    "Do you enjoy taking photos?",
-    "What is one hobby you would like to try?",
+    "What was the last movie or show you watched?",
+    "Do you prefer watching movies at home or at the theater?",
+    "Do you enjoy reading?",
+    "Is there something you'd like to learn just for fun?",
+    "What's a hobby you'd like to try?",
 
     "How often do you exercise?",
-    "What kind of exercise do you enjoy?",
-    "Do you prefer walking indoors or outdoors?",
-    "What do you usually do to stay healthy?",
-    "Do you pay attention to what you eat?",
-    "What is one healthy habit you want to develop?",
+    "Do you prefer walking or going to the gym?",
+    "Do you usually exercise in the morning or evening?",
+    "What do you do when you feel tired?",
     "How many hours do you usually sleep?",
-    "Do you think you get enough sleep?",
-    "What helps you feel less stressed?",
-    "What is something you do to feel better after a tiring day?",
+    "Do you usually get enough sleep?",
+    "What helps you relax after a stressful day?",
+    "Do you pay attention to what you eat?",
+    "What's one healthy habit you'd like to develop?",
+    "What do you usually do when you need a break?",
 
-    "What do you like most about living in Canada?",
-    "What do you miss most about living in China?",
-    "What surprised you most after moving to Canada?",
-    "What is one difference between life in Canada and China?",
-    "Do you think Vancouver is a good place to live?",
-    "What do you like most about the Vancouver area?",
-    "What do you dislike about Vancouver?",
-    "Do you prefer big cities or smaller cities?",
-    "What makes a city a good place to live?",
-    "If you could live anywhere for one year, where would you choose?"
+    "What's your favorite thing about living in Canada?",
+    "What's the biggest difference between life in Canada and China?",
+    "What do you miss most about China?",
+    "What surprised you after moving to Canada?",
+    "What's something about Canada that took you a while to get used to?",
+    "What do you like most about living around Vancouver?",
+    "What's one thing you don't like about Vancouver?",
+    "Do you prefer living in a big city or a smaller city?",
+    "What makes a place feel like home to you?",
+    "If you could live anywhere for a year, where would you go?"
 ]
 
 st.set_page_config(page_title="English AI Coach", page_icon="🎤", layout="centered")
@@ -165,10 +165,14 @@ For every student answer:
 16. Write spoken_feedback entirely in natural conversational English. Keep it concise
     and easy to understand when heard aloud. Explain the most useful corrections
     and natural alternatives.
+17. Also produce a "coach_reply" that sounds like your immediate spoken response to the student, BEFORE the next question. It should feel like a real conversation, not a report. Start by responding naturally to what the student said, then smoothly mention the most important correction(s). For example: "Yeah, I know what you mean. One thing I'd change is..." Do not simply repeat the summary.
+18. The coach_reply must directly tell the student what was wrong and what to say instead when there is a meaningful mistake. Keep it short enough to listen to.
+19. Do not make the student wait for a separate correction section to understand the mistake. The spoken reply itself should contain the key correction.
 
 Return valid JSON with exactly these keys:
 {
   "feedback": {
+    "coach_reply": "...",
     "summary": "...",
     "grammar": [
       {"original": "...", "correction": "...", "explanation": "..."}
@@ -255,6 +259,9 @@ def coach_turn(client, history, answer, memory):
                         "feedback": {
                             "type": "object",
                             "properties": {
+                                "coach_reply": {
+                                    "type": "string"
+                                },
                                 "summary": {
                                     "type": "string"
                                 },
@@ -312,6 +319,7 @@ def coach_turn(client, history, answer, memory):
                                 }
                             },
                             "required": [
+                                "coach_reply",
                                 "summary",
                                 "grammar",
                                 "natural",
@@ -415,7 +423,7 @@ if "turn" not in st.session_state:
 memory = load_memory()
 
 st.title("🎤 English AI Coach")
-st.caption("AI 主动提问 → 你回答 → 纠错 → 根据你的回答继续追问")
+st.caption("AI 主动提问 → 你回答 → Coach 直接回应并纠错 → 自然追问 → 网页保留详细错误记录")
 
 with st.sidebar:
     st.subheader("今日练习")
@@ -429,26 +437,55 @@ with st.sidebar:
         st.session_state.last_feedback = None
         st.rerun()
 
-st.subheader("AI Question")
+st.subheader("AI Coach")
 
 client = get_client()
 
-question_audio_key = f"question_audio_{st.session_state.turn}"
+# 每一轮先让 Coach 对上一轮回答做一个自然的即时回应，
+# 然后再提出下一道问题。两部分合并成一次语音播放，让对话更像真人交流。
+if st.session_state.turn > 0 and st.session_state.last_feedback:
+    coach_reply = st.session_state.last_feedback["feedback"].get("coach_reply", "").strip()
 
-# 每一道新问题只调用一次 OpenAI TTS
-if question_audio_key not in st.session_state:
-    with st.spinner("AI is asking the question..."):
-        st.session_state[question_audio_key] = speak(
-            client,
-            st.session_state.question
-        )
+    if coach_reply:
+        st.markdown("### 💬 Coach Reply")
+        st.info(coach_reply)
 
-# 只创建一个 audio 元素
-st.audio(
-    st.session_state[question_audio_key],
-    format="audio/mp3",
-    autoplay=True
-)
+    st.markdown("### ❓ AI Question")
+
+    conversation_audio_key = f"conversation_audio_{st.session_state.turn}"
+    if conversation_audio_key not in st.session_state:
+        spoken_text = ""
+        if coach_reply:
+            spoken_text += coach_reply + " "
+        spoken_text += st.session_state.question
+
+        with st.spinner("Coach is responding..."):
+            st.session_state[conversation_audio_key] = speak(
+                client,
+                spoken_text
+            )
+
+    st.audio(
+        st.session_state[conversation_audio_key],
+        format="audio/mp3",
+        autoplay=True
+    )
+else:
+    st.markdown("### ❓ AI Question")
+
+    question_audio_key = f"question_audio_{st.session_state.turn}"
+    if question_audio_key not in st.session_state:
+        with st.spinner("AI is asking the question..."):
+            st.session_state[question_audio_key] = speak(
+                client,
+                st.session_state.question
+            )
+
+    st.audio(
+        st.session_state[question_audio_key],
+        format="audio/mp3",
+        autoplay=True
+    )
 
 # Show / Hide question text
 show_text_key = f"show_question_text_{st.session_state.turn}"
@@ -534,7 +571,7 @@ if st.session_state.last_feedback:
     result = st.session_state.last_feedback
 
     st.divider()
-    st.subheader("📝 Feedback")
+    st.subheader("📝 Detailed Feedback")
 
     st.success(result["feedback"]["summary"])
 
