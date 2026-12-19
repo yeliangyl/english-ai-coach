@@ -1,19 +1,61 @@
 import json
 import os
+import re
 import tempfile
 import random
 from datetime import datetime
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 from openai import OpenAI
 
 APP_DIR = Path(__file__).parent
 MEMORY_FILE = APP_DIR / "memory.json"
 FREE_CHAT_REVIEW_INTERVAL = 3  # 自由闲聊模式下每 3 轮集中复盘一次
+MAX_TURNS_PER_TOPIC = 2        # 同一话题最多连续聊 2 轮，满 2 轮强制换新话题
+
+TOPIC_POOL = [
+    "daily_routine",
+    "food",
+    "weekend",
+    "travel",
+    "shopping",
+    "driving",
+    "work",
+    "tech",
+    "hobbies",
+    "health",
+    "canada_life",
+    "childhood_memories",
+    "unpopular_opinions",
+    "funny_mistakes",
+    "money_and_value",
+]
+
+QUESTION_STYLES = [
+    (
+        "specific_story",
+        "Ask about ONE specific recent moment, incident, or concrete memory (e.g., 'What's the last time...?' or 'What happened when...?')."
+    ),
+    (
+        "would_you_rather",
+        "Ask a playful 'would you rather' or trade-off question comparing two concrete options (e.g., 'Would you rather X or Y, and why?')."
+    ),
+    (
+        "opinion_or_pet_peeve",
+        "Ask for a mild opinion, surprise, or small pet peeve (e.g., 'What's one small thing about X that still annoys or surprises you?')."
+    ),
+]
+
+STOPWORDS = {
+    "what", "do", "you", "usually", "the", "a", "an", "in", "on", "to",
+    "is", "are", "was", "were", "for", "of", "and", "or", "your", "have",
+    "did", "does", "would", "could", "about", "like", "with", "that", "this"
+}
 
 STARTING_QUESTIONS = [
-    # Daily routine & current moment
     ("daily_routine", "What did you have for breakfast today?"),
     ("daily_routine", "How's your day going so far?"),
     ("daily_routine", "What are you up to today?"),
@@ -25,7 +67,6 @@ STARTING_QUESTIONS = [
     ("daily_routine", "What do you usually do when you have some free time?"),
     ("daily_routine", "What have you been up to lately?"),
 
-    # Food & cooking
     ("food", "What do you usually cook at home?"),
     ("food", "What did you have for lunch today?"),
     ("food", "Do you usually eat breakfast at home?"),
@@ -37,7 +78,6 @@ STARTING_QUESTIONS = [
     ("food", "What's a restaurant you really like?"),
     ("food", "What food do you miss from China?"),
 
-    # Weekend & outdoors
     ("weekend", "What do you usually do on Saturday mornings?"),
     ("weekend", "What does a typical Sunday look like for you?"),
     ("weekend", "Do you usually stay home on weekends?"),
@@ -49,7 +89,6 @@ STARTING_QUESTIONS = [
     ("weekend", "Do you prefer staying home or going out?"),
     ("weekend", "What's your idea of a relaxing weekend?"),
 
-    # Travel
     ("travel", "Where did you go on your last trip?"),
     ("travel", "How was your last trip?"),
     ("travel", "Do you prefer driving or flying?"),
@@ -61,7 +100,6 @@ STARTING_QUESTIONS = [
     ("travel", "What's the longest road trip you've taken?"),
     ("travel", "What usually makes traveling stressful for you?"),
 
-    # Shopping & habits
     ("shopping", "What do you usually buy at the supermarket?"),
     ("shopping", "How often do you go grocery shopping?"),
     ("shopping", "Do you usually make a shopping list?"),
@@ -73,7 +111,6 @@ STARTING_QUESTIONS = [
     ("shopping", "Have you ever bought something you didn't really need?"),
     ("shopping", "Have you ever bought something and regretted it?"),
 
-    # Driving & cars
     ("driving", "What kind of car do you drive?"),
     ("driving", "How often do you drive?"),
     ("driving", "Do you enjoy driving?"),
@@ -85,7 +122,6 @@ STARTING_QUESTIONS = [
     ("driving", "Have you ever taken a long road trip?"),
     ("driving", "Would you consider getting an electric car?"),
 
-    # Work & productivity
     ("work", "What do you usually do at work?"),
     ("work", "What's the busiest part of your workday?"),
     ("work", "What's the hardest part of your job?"),
@@ -97,7 +133,6 @@ STARTING_QUESTIONS = [
     ("work", "What's one thing you'd like to get better at for work?"),
     ("work", "How has technology changed the way you work?"),
 
-    # Tech & AI
     ("tech", "How often do you use AI tools?"),
     ("tech", "What do you usually use ChatGPT for?"),
     ("tech", "Has AI changed the way you work?"),
@@ -109,7 +144,6 @@ STARTING_QUESTIONS = [
     ("tech", "Do you think people spend too much time on their phones?"),
     ("tech", "If you could create an app, what would it do?"),
 
-    # Entertainment & hobbies
     ("hobbies", "What do you usually do to relax?"),
     ("hobbies", "What do you like to do in your free time?"),
     ("hobbies", "Do you have any hobbies?"),
@@ -121,7 +155,6 @@ STARTING_QUESTIONS = [
     ("hobbies", "Is there something you'd like to learn just for fun?"),
     ("hobbies", "What's a hobby you'd like to try?"),
 
-    # Health & sleep
     ("health", "How often do you exercise?"),
     ("health", "Do you prefer walking or going to the gym?"),
     ("health", "Do you usually exercise in the morning or evening?"),
@@ -133,7 +166,6 @@ STARTING_QUESTIONS = [
     ("health", "What's one healthy habit you'd like to develop?"),
     ("health", "What do you usually do when you need a break?"),
 
-    # Life in Canada / Vancouver
     ("canada_life", "What's your favorite thing about living in Canada?"),
     ("canada_life", "What's the biggest difference between life in Canada and China?"),
     ("canada_life", "What do you miss most about China?"),
@@ -143,7 +175,12 @@ STARTING_QUESTIONS = [
     ("canada_life", "What's one thing you don't like about Vancouver?"),
     ("canada_life", "Do you prefer living in a big city or a smaller city?"),
     ("canada_life", "What makes a place feel like home to you?"),
-    ("canada_life", "If you could live anywhere for a year, where would you go?")
+    ("canada_life", "If you could live anywhere for a year, where would you go?"),
+
+    ("childhood_memories", "What's a favorite game or activity you remember from your childhood?"),
+    ("unpopular_opinions", "What's a popular food, movie, or trend that you think is overrated?"),
+    ("funny_mistakes", "What's a small everyday mistake you made recently that made you laugh?"),
+    ("money_and_value", "What's something you're always happy to spend extra money on because it's worth it?"),
 ]
 
 st.set_page_config(page_title="English AI Coach", page_icon="🎤", layout="centered")
@@ -155,21 +192,19 @@ Your goal is to help a Mandarin-speaking adult sound natural, fluent, and confid
 ### Conversation Style (CRITICAL — Do NOT sound like an interviewer or robot)
 1. **React like a real person first**: In `coach_reply`, ALWAYS respond naturally to the content and emotion of what the student just said BEFORE mentioning any language fix. Share a brief relatable thought, reaction, or mini-anecdote of your own so this feels like a genuine two-way chat, not an interrogation.
 2. **Smooth, lightweight spoken correction**: Right after your natural reaction in `coach_reply`, point out ONLY the single most impactful grammar mistake or awkward phrasing in casual spoken English. If their English was already natural, give a quick genuine compliment and move on. Keep `coach_reply` concise (2-3 short sentences max).
-3. **Topic pacing (2-3 turns per topic, then pivot)**:
-   - Look at `recent_topics_history` and conversation history.
-   - If you have already spent 2-3 turns on the current topic, smoothly bridge to a COMPLETELY DIFFERENT topic from everyday life.
-   - NEVER repeat or rephrase any question listed in `recent_questions_do_not_repeat`.
+3. **Mandatory Topic & Question-Style Directive**:
+   - Strictly obey `required_next_topic` and `must_switch_topic` in the JSON context!
+   - If `must_switch_topic` is true, smoothly wrap up the previous topic in `coach_reply` and ask your `next_question` about `required_next_topic`.
+   - Follow `required_question_style` when phrasing `next_question` so you don't fall back on repetitive "What do you usually..." questions.
+   - NEVER repeat or paraphrase any question listed in `recent_questions_do_not_repeat`.
    - Never ask "What would you like to talk about?"
-4. **Ask better follow-ups**:
-   - Ask exactly ONE open-ended question in `next_question` that invites a story, comparison, opinion, or concrete detail (avoid yes/no questions).
-
-### Detailed Written Feedback Rules
-5. Identify only the 1-3 most useful grammar mistakes. Do not nitpick tiny issues.
-6. Identify up to 2 unnatural expressions and suggest idiomatic North American alternatives.
-7. Write `summary` and `explanation` fields in clear, concise Chinese.
-8. Provide `better_answer`: a polished, natural-sounding version of what the student tried to say.
-9. Write `spoken_feedback` in natural conversational English summarizing the key takeaway for audio playback.
-10. Pay attention to recurring mistakes in `student_recurring_mistakes` and gently reinforce them when they happen again.
+4. **Detailed Written Feedback Rules**:
+   - Identify only the 1-3 most useful grammar mistakes. Do not nitpick tiny issues.
+   - Identify up to 2 unnatural expressions and suggest idiomatic North American alternatives.
+   - Write `summary` and `explanation` fields in clear, concise Chinese.
+   - Provide `better_answer`: a polished, natural-sounding version of what the student tried to say.
+   - Write `spoken_feedback` in natural conversational English summarizing the key takeaway for audio playback.
+   - Pay attention to recurring mistakes in `student_recurring_mistakes` and gently reinforce them when they happen again.
 
 Return valid JSON matching the exact schema provided.
 """
@@ -179,14 +214,14 @@ You are a warm, witty, genuine North American friend chatting in everyday Englis
 We are currently in **Free Chat Flow Mode** (NO corrections during this turn—focus 100% on real human conversation!).
 
 ### Rules for This Turn
-1. **Zero corrections or teaching**: Do NOT correct grammar, do NOT suggest vocabulary upgrades, and do NOT sound like a teacher. Just have an authentic, engaging conversation!
-2. **React, share, and connect**: In `coach_reply`, respond naturally to what they just said—laugh, agree, share a brief personal perspective or relatable comment (2-3 short sentences max), just like a real friend over coffee.
-3. **Topic pacing (2-3 turns per topic, then pivot)**:
-   - Look at `recent_topics_history` and conversation history.
-   - If you have already spent 2-3 turns on the current topic, smoothly bridge to a fresh everyday topic (food, movies, travel, tech, weekend habits, funny experiences, life in Canada, opinions).
-   - NEVER repeat or rephrase any question in `recent_questions_do_not_repeat`.
+1. **Zero corrections or teaching**: Do NOT correct grammar, do NOT suggest vocabulary upgrades, and do NOT sound like a teacher.
+2. **React, share, and connect**: In `coach_reply`, respond naturally to what they just said—laugh, agree, share a brief personal perspective or relatable comment (2-3 short sentences max).
+3. **Mandatory Topic & Question-Style Directive**:
+   - Strictly obey `required_next_topic` and `must_switch_topic` in the JSON context!
+   - If `must_switch_topic` is true, smoothly bridge to `required_next_topic` in `next_question`.
+   - Follow `required_question_style` so your questions stay fresh and varied.
+   - NEVER repeat or paraphrase any question in `recent_questions_do_not_repeat`.
    - Never ask "What would you like to talk about?"
-4. **Keep the chat flowing**: Ask ONE natural, open-ended follow-up question in `next_question` that keeps the conversation lively.
 
 Return valid JSON with `coach_reply`, `topic_tag`, and `next_question`.
 """
@@ -195,23 +230,24 @@ FREE_CHAT_REVIEW_PROMPT = """
 You are a warm, insightful North American English speaking coach conducting a **Batch Conversation Review** after several rounds of uninterrupted free chat.
 
 You will receive:
-- `chat_segment`: the recent multi-turn free-chat exchanges between the coach and the student.
+- `chat_segment_to_review`: the recent multi-turn free-chat exchanges between the coach and the student.
 - `latest_student_message`: the student's final message in this segment.
 - `student_recurring_mistakes`: past recurring mistakes.
 
 ### Your Tasks
 1. **Keep the conversation alive (`coach_reply` + `next_question`)**:
    - In `coach_reply`, first react naturally as a friend to `latest_student_message` (1-2 sentences), then casually mention in 1 brief sentence that you've put together a quick recap of their great moments and top 1-2 tips below before moving on.
-   - Ask ONE fresh open-ended `next_question` (pivot to a new topic if the previous topic already lasted 2-3 turns, and NEVER repeat anything in `recent_questions_do_not_repeat`).
+   - Strictly obey `required_next_topic`, `must_switch_topic`, and `required_question_style` when crafting `next_question`.
+   - NEVER repeat or paraphrase anything in `recent_questions_do_not_repeat`.
 2. **Comprehensive Batch Review (`feedback`)**:
-   - Analyze ALL student messages across `chat_segment` together.
-   - `summary`: Write a warm, encouraging overall assessment in concise Chinese (commenting on fluency, expressiveness, and main takeaway).
-   - `highlights`: Pick 1-3 phrases or sentences the student said well or naturally across these turns, with brief Chinese praise explaining why it sounded good.
-   - `grammar`: Pick ONLY the top 1-3 most impactful grammar mistakes across the whole segment (do not nitpick minor slips), with `original`, `correction`, and concise Chinese `explanation`.
-   - `natural`: Pick up to 2 stiff or Chinglish expressions across the segment and show how a native North American speaker would say them naturally, with concise Chinese `explanation`.
-   - `better_answer`: Pick the student's longest or most interesting turn from `chat_segment` and rewrite it as a polished, natural native-speaker version.
-   - `spoken_feedback`: Write a short, encouraging spoken English recap (3-4 sentences) highlighting what they did well and the #1 phrasing tip to remember.
-   - `new_memory`: Extract the 1-3 most valuable corrections to save into long-term mistake memory.
+   - Analyze ALL student messages across `chat_segment_to_review` together.
+   - `summary`: Warm, encouraging overall assessment in concise Chinese.
+   - `highlights`: Pick 1-3 phrases or sentences the student said well, with brief Chinese praise.
+   - `grammar`: Pick ONLY the top 1-3 most impactful grammar mistakes across the whole segment.
+   - `natural`: Pick up to 2 stiff or Chinglish expressions and show natural North American alternatives.
+   - `better_answer`: Rewrite the student's longest or most interesting turn as a polished native-speaker version.
+   - `spoken_feedback`: Short, encouraging spoken English recap (3-4 sentences).
+   - `new_memory`: Extract the 1-3 most valuable corrections for long-term mistake memory.
 
 Return valid JSON matching the exact schema provided.
 """
@@ -255,8 +291,8 @@ def load_memory():
 def save_memory(memory):
     trimmed = {
         "mistakes": memory.get("mistakes", [])[-30:],
-        "asked_questions": memory.get("asked_questions", [])[-25:],
-        "covered_topics": memory.get("covered_topics", [])[-15:]
+        "asked_questions": memory.get("asked_questions", [])[-30:],
+        "covered_topics": memory.get("covered_topics", [])[-20:]
     }
     MEMORY_FILE.write_text(
         json.dumps(trimmed, ensure_ascii=False, indent=2),
@@ -294,6 +330,60 @@ def record_question_and_topic(memory, question, topic):
         memory["covered_topics"].append(t_clean)
 
 
+def pick_next_topic_directive(current_topic, covered_topics, turns_on_current_topic):
+    if turns_on_current_topic < MAX_TURNS_PER_TOPIC:
+        return current_topic, False
+
+    recent = set(covered_topics[-6:])
+    candidates = [t for t in TOPIC_POOL if t not in recent and t != current_topic]
+    if not candidates:
+        candidates = [t for t in TOPIC_POOL if t != current_topic]
+    return random.choice(candidates), True
+
+
+def pick_question_style(turn_number):
+    return QUESTION_STYLES[turn_number % len(QUESTION_STYLES)]
+
+
+def normalize_text(s):
+    return re.sub(r"[^a-z0-9\s]", "", s.lower()).strip()
+
+
+def is_too_similar(new_q, recent_questions, threshold=0.62):
+    n_new = normalize_text(new_q)
+    new_words = {w for w in n_new.split() if w not in STOPWORDS}
+
+    for old_q in recent_questions[-25:]:
+        n_old = normalize_text(old_q)
+        if not n_old:
+            continue
+        if SequenceMatcher(None, n_new, n_old).ratio() >= threshold:
+            return True
+
+        old_words = {w for w in n_old.split() if w not in STOPWORDS}
+        if new_words and old_words:
+            overlap = len(new_words & old_words) / min(len(new_words), len(old_words))
+            if overlap >= 0.70:
+                return True
+    return False
+
+
+def get_fallback_question(target_topic, memory):
+    asked_set = set(memory.get("asked_questions", []))
+    topic_candidates = [
+        (t, q) for t, q in STARTING_QUESTIONS
+        if t == target_topic and q not in asked_set
+    ]
+    if not topic_candidates:
+        topic_candidates = [
+            (t, q) for t, q in STARTING_QUESTIONS
+            if q not in asked_set
+        ]
+    if not topic_candidates:
+        return target_topic, random.choice(STARTING_QUESTIONS)[1]
+    return random.choice(topic_candidates)
+
+
 @st.cache_resource
 def get_client():
     key = os.getenv("OPENAI_API_KEY")
@@ -322,12 +412,15 @@ def transcribe(client, audio_file):
             pass
 
 
-def coach_turn_instant(client, history, current_question, current_topic, answer, memory):
+def coach_turn_instant(client, history, current_question, current_topic, answer, memory, next_topic_target, must_switch, style_name, style_desc):
     context_payload = {
         "current_question_asked": current_question,
         "current_topic": current_topic,
+        "required_next_topic": next_topic_target,
+        "must_switch_topic": must_switch,
+        "required_question_style": f"{style_name}: {style_desc}",
         "recent_topics_history": memory.get("covered_topics", [])[-10:],
-        "recent_questions_do_not_repeat": memory.get("asked_questions", [])[-20:],
+        "recent_questions_do_not_repeat": memory.get("asked_questions", [])[-25:],
         "student_recurring_mistakes": memory.get("mistakes", [])[:10]
     }
 
@@ -430,12 +523,15 @@ def coach_turn_instant(client, history, current_question, current_topic, answer,
     return data
 
 
-def free_chat_turn(client, history, current_question, current_topic, answer, memory):
+def free_chat_turn(client, history, current_question, current_topic, answer, memory, next_topic_target, must_switch, style_name, style_desc):
     context_payload = {
         "current_question_asked": current_question,
         "current_topic": current_topic,
+        "required_next_topic": next_topic_target,
+        "must_switch_topic": must_switch,
+        "required_question_style": f"{style_name}: {style_desc}",
         "recent_topics_history": memory.get("covered_topics", [])[-10:],
-        "recent_questions_do_not_repeat": memory.get("asked_questions", [])[-20:]
+        "recent_questions_do_not_repeat": memory.get("asked_questions", [])[-25:]
     }
 
     input_messages = [
@@ -485,11 +581,14 @@ def free_chat_turn(client, history, current_question, current_topic, answer, mem
     }
 
 
-def free_chat_batch_review(client, history, chat_segment, current_topic, latest_answer, memory):
+def free_chat_batch_review(client, history, chat_segment, current_topic, latest_answer, memory, next_topic_target, must_switch, style_name, style_desc):
     context_payload = {
         "current_topic": current_topic,
+        "required_next_topic": next_topic_target,
+        "must_switch_topic": must_switch,
+        "required_question_style": f"{style_name}: {style_desc}",
         "recent_topics_history": memory.get("covered_topics", [])[-10:],
-        "recent_questions_do_not_repeat": memory.get("asked_questions", [])[-20:],
+        "recent_questions_do_not_repeat": memory.get("asked_questions", [])[-25:],
         "student_recurring_mistakes": memory.get("mistakes", [])[:10],
         "chat_segment_to_review": chat_segment,
         "latest_student_message": latest_answer
@@ -624,6 +723,35 @@ def speak(client, text):
     return response.read()
 
 
+def render_audio(audio_bytes, audio_key, autoplay=True):
+    st.audio(audio_bytes, format="audio/mp3", autoplay=autoplay)
+    if autoplay:
+        components.html(
+            f"""
+            <script>
+            (function() {{
+                const token = "{audio_key}";
+                const parentDoc = window.parent.document;
+                if (window.parent.__lastAutoplayedAudioToken === token) return;
+                const tryPlay = () => {{
+                    const audios = parentDoc.querySelectorAll('audio');
+                    if (!audios.length) return;
+                    const target = audios[audios.length - 1];
+                    if (target && target.paused) {{
+                        target.play().then(() => {{
+                            window.parent.__lastAutoplayedAudioToken = token;
+                        }}).catch(() => {{}});
+                    }}
+                }};
+                setTimeout(tryPlay, 150);
+                setTimeout(tryPlay, 600);
+            }})();
+            </script>
+            """,
+            height=0,
+        )
+
+
 def get_new_starting_question(memory):
     asked_set = set(memory.get("asked_questions", []))
     recent_topics = set(memory.get("covered_topics", [])[-4:])
@@ -658,13 +786,14 @@ if "question" not in st.session_state or "topic" not in st.session_state:
     init_topic, init_q = get_new_starting_question(memory)
     st.session_state.topic = init_topic
     st.session_state.question = init_q
+    st.session_state.turns_on_topic = 1
     st.session_state.history.append({"role": "assistant", "content": init_q})
+if "turns_on_topic" not in st.session_state:
+    st.session_state.turns_on_topic = 1
 if "last_feedback" not in st.session_state:
     st.session_state.last_feedback = None
 if "turn" not in st.session_state:
     st.session_state.turn = 0
-if "played_turns" not in st.session_state:
-    st.session_state.played_turns = set()
 if "chat_buffer" not in st.session_state:
     st.session_state.chat_buffer = []
 if "force_review_now" not in st.session_state:
@@ -696,7 +825,8 @@ with st.sidebar:
     st.divider()
     st.subheader("今日练习")
     st.write(f"总轮次：第 **{st.session_state.turn}** 轮")
-    st.write(f"当前话题：`{st.session_state.topic}`")
+    st.write(f"当前话题：`{st.session_state.topic}`（第 {st.session_state.turns_on_topic}/{MAX_TURNS_PER_TOPIC} 轮）")
+    st.write(f"已避开历史问题：{len(memory['asked_questions'])} 个")
     st.write(f"累计错题：{len(memory['mistakes'])} 条")
 
     if memory["mistakes"]:
@@ -708,6 +838,7 @@ with st.sidebar:
         new_topic, new_q = get_new_starting_question(memory)
         st.session_state.topic = new_topic
         st.session_state.question = new_q
+        st.session_state.turns_on_topic = 1
         st.session_state.turn += 1
         st.session_state.last_feedback = None
         st.session_state.history.append({"role": "assistant", "content": new_q})
@@ -720,10 +851,10 @@ with st.sidebar:
         st.session_state.chat_buffer = []
         st.session_state.force_review_now = False
         st.session_state.turn = 0
-        st.session_state.played_turns = set()
         new_topic, new_q = get_new_starting_question(empty_mem)
         st.session_state.topic = new_topic
         st.session_state.question = new_q
+        st.session_state.turns_on_topic = 1
         st.session_state.history.append({"role": "assistant", "content": new_q})
         st.session_state.last_feedback = None
         st.rerun()
@@ -731,14 +862,10 @@ with st.sidebar:
 if practice_mode == "自由闲聊模式":
     st.caption(f"🗣️ 自由闲聊模式：先不打断地连续聊 {FREE_CHAT_REVIEW_INTERVAL} 轮 → 第 {FREE_CHAT_REVIEW_INTERVAL} 轮集中复盘高光与改进点")
 else:
-    st.caption("🎯 即时纠错模式：自然接话 → 点出 1 处核心纠错 → 顺势换话题追问")
+    st.caption("🎯 即时纠错模式：自然接话 → 点出 1 处核心纠错 → 强制话题与题型轮换")
 
 # --- Coach Turn Display & Audio ---
 st.subheader("AI Coach")
-
-should_autoplay = st.session_state.turn not in st.session_state.played_turns
-if should_autoplay:
-    st.session_state.played_turns.add(st.session_state.turn)
 
 if st.session_state.turn > 0 and st.session_state.last_feedback:
     coach_reply = st.session_state.last_feedback["feedback"].get("coach_reply", "").strip()
@@ -755,10 +882,10 @@ if st.session_state.turn > 0 and st.session_state.last_feedback:
         with st.spinner("Coach is responding..."):
             st.session_state[conversation_audio_key] = speak(client, spoken_text)
 
-    st.audio(
+    render_audio(
         st.session_state[conversation_audio_key],
-        format="audio/mp3",
-        autoplay=should_autoplay
+        audio_key=f"player_{conversation_audio_key}",
+        autoplay=True
     )
 else:
     st.markdown("### ❓ AI Question")
@@ -768,20 +895,13 @@ else:
         with st.spinner("AI is asking the question..."):
             st.session_state[question_audio_key] = speak(client, st.session_state.question)
 
-    st.audio(
+    render_audio(
         st.session_state[question_audio_key],
-        format="audio/mp3",
-        autoplay=should_autoplay
+        audio_key=f"player_{question_audio_key}",
+        autoplay=True
     )
 
-show_text_key = f"show_question_text_{st.session_state.turn}"
-if show_text_key not in st.session_state:
-    st.session_state[show_text_key] = False
-
-if st.button("👀 Show / Hide question text", key=f"show_button_{st.session_state.turn}"):
-    st.session_state[show_text_key] = not st.session_state[show_text_key]
-
-if st.session_state[show_text_key]:
+with st.expander("👀 Show / Hide question text", expanded=False):
     st.info(st.session_state.question)
 
 # --- User Answer Input ---
@@ -817,6 +937,13 @@ if st.button("Submit Answer", type="primary"):
         else:
             answer_text = answer
 
+        next_topic_target, must_switch = pick_next_topic_directive(
+            st.session_state.topic,
+            memory.get("covered_topics", []),
+            st.session_state.turns_on_topic
+        )
+        style_name, style_desc = pick_question_style(st.session_state.turn + 1)
+
         try:
             if practice_mode == "自由闲聊模式":
                 pending_segment = st.session_state.chat_buffer + [
@@ -837,7 +964,11 @@ if st.button("Submit Answer", type="primary"):
                         pending_segment,
                         st.session_state.topic,
                         answer_text,
-                        memory
+                        memory,
+                        next_topic_target,
+                        must_switch,
+                        style_name,
+                        style_desc
                     )
                     st.session_state.chat_buffer = []
                     st.session_state.force_review_now = False
@@ -848,11 +979,14 @@ if st.button("Submit Answer", type="primary"):
                         st.session_state.question,
                         st.session_state.topic,
                         answer_text,
-                        memory
+                        memory,
+                        next_topic_target,
+                        must_switch,
+                        style_name,
+                        style_desc
                     )
                     st.session_state.chat_buffer = pending_segment
             else:
-                # 切回即时纠错模式时清空未复盘的闲聊缓冲
                 st.session_state.chat_buffer = []
                 st.session_state.force_review_now = False
                 result = coach_turn_instant(
@@ -861,7 +995,11 @@ if st.button("Submit Answer", type="primary"):
                     st.session_state.question,
                     st.session_state.topic,
                     answer_text,
-                    memory
+                    memory,
+                    next_topic_target,
+                    must_switch,
+                    style_name,
+                    style_desc
                 )
         except Exception as exc:
             st.error("这次 AI 处理失败，请稍后重试。")
@@ -870,7 +1008,18 @@ if st.button("Submit Answer", type="primary"):
 
     coach_reply_text = result["feedback"].get("coach_reply", "").strip()
     next_q = result["next_question"].strip()
-    next_topic = result.get("topic_tag", "general").strip()
+
+    if is_too_similar(next_q, memory.get("asked_questions", [])):
+        fallback_topic, fallback_q = get_fallback_question(next_topic_target, memory)
+        next_q = fallback_q
+        next_topic = fallback_topic
+    else:
+        next_topic = next_topic_target if must_switch else st.session_state.topic
+
+    if next_topic == st.session_state.topic:
+        st.session_state.turns_on_topic += 1
+    else:
+        st.session_state.turns_on_topic = 1
 
     st.session_state.history.append({"role": "user", "content": answer_text})
     st.session_state.history.append({
@@ -915,7 +1064,6 @@ if st.session_state.last_feedback:
         fb = result["feedback"]
         st.success(fb["summary"])
 
-        # Highlights (shown in batch review)
         highlights = fb.get("highlights", [])
         if highlights:
             st.markdown("### ✨ Good Expressions (地道/自然表达)")
